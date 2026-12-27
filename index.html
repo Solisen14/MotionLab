@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Motion Lab · The Curiosity Lab</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 18V5M3 18h18M5 15q7-20 15 0" stroke-linecap="round"/><circle cx="13" cy="6" r="2" fill="#dca167"/></svg></span>The Curiosity Lab</div><span class="tag">Motion Lab · prototype 0.1</span></header>
+<main class="wrap">
+<div class="heading"><div><h1>Motion Lab</h1><p>Capture. Track. Model.</p></div><div class="actions"><input id="file" type="file" accept="video/*,.mov,.mp4,.webm"><button id="open" class="primary">Open your video</button><button id="sample">Try sample</button></div></div>
+<div class="layout">
+<section class="panel" id="videoPanel" aria-label="Video analysis">
+<div class="panel-head"><h2>Video &amp; tracking</h2><span class="source" id="source">Loading sample…</span></div>
+<div class="video-pad"><div class="stage" id="stage" tabindex="0" role="group" aria-label="Video tracking area. Click a point, or use arrow keys and Enter to position the keyboard crosshair."><video id="video" muted playsinline preload="auto" aria-label="Video being analyzed"></video><svg id="overlay" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 720 400"></svg></div></div>
+<div class="transport"><input id="scrub" type="range" min="0" max="1" value="0" step="0.001" aria-label="Video timeline"><div class="flex"><button id="first" title="Beginning" aria-label="Go to beginning">|◀</button><button id="prev" title="Step backward" aria-label="Step backward">◀</button><button id="play" aria-label="Play video">Play</button><button id="next" title="Step forward" aria-label="Step forward">▶</button><label class="field">Step <select id="stride" aria-label="Frames per step"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label></div><span class="time" id="time">0.000 s</span></div>
+<div class="toolbox">
+<div class="tools" role="group" aria-label="Tracking and calibration tools"><button data-mode="origin" aria-pressed="false">Set origin</button><button data-mode="axis" aria-pressed="false">Rotate axes</button><button data-mode="scale" aria-pressed="false">Set scale</button><button data-mode="track" aria-pressed="true">Track point</button><button id="zero">Set time zero</button></div>
+<div class="status" id="status" role="status" aria-live="polite">Loading a simulated sample…</div>
+<div class="calgrid"><div class="stat"><small>Origin</small><b id="originRead">—</b></div><div class="stat"><small>Scale</small><b id="scaleRead">—</b></div><div class="stat"><small>Axis angle</small><b id="angleRead">—</b></div></div>
+<div class="controls"><label class="field">Known length <input id="length" type="number" value="1" min="0.00001" step="any"><select id="unit" aria-label="Distance unit"><option>m</option><option>cm</option><option>mm</option><option>ft</option><option>in</option></select></label><label class="field">Frame rate <input id="fps" type="number" value="30" min="1" max="240" step="any"> fps</label><label class="check"><input type="checkbox" id="auto" checked> Advance after tracking</label></div>
+<div class="controls"><button id="undo">Undo point</button><button id="clear">Clear points</button><button id="preset">Sample calibration</button><small id="frameNote">Sample: 30 fps, constant frame rate.</small></div>
+</div></section>
+<div class="right">
+<section class="panel" aria-label="Graph and modeling"><div class="panel-head"><h2>Model the motion</h2><span class="source" id="count">0 points</span></div>
+<div class="graphcontrols"><label>Horizontal <select id="gx"><option value="t">Time</option><option value="x">x position</option><option value="y">y position</option><option value="d">Total distance</option></select></label><label>Vertical <select id="gy"><option value="y">y position</option><option value="x">x position</option><option value="t">Time</option><option value="d">Total distance</option></select></label><label>Model <select id="fit"><option value="0">None</option><option value="1">Linear</option><option value="2">Quadratic</option></select></label></div>
+<div class="chart-area"><svg id="chart" class="chart" viewBox="0 0 500 300" role="img" aria-label="Scatter plot of recorded measurements"></svg></div>
+<div class="model" id="model"><small>Collect data, choose variables, then select a model to investigate.</small></div>
+<div class="foot"><button id="copy">Copy graph data</button><a href="https://www.desmos.com/calculator" target="_blank" rel="noopener noreferrer">Open Desmos ↗</a></div>
+</section>
+<section class="panel" style="margin-top:16px" aria-label="Recorded data"><div class="panel-head"><h2>Recorded data</h2><button id="export">Export CSV</button></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Time (s)</th><th scope="col" id="xh">x (m)</th><th scope="col" id="yh">y (m)</th><th scope="col" id="dh">Dist. (m)</th><th scope="col" aria-label="Remove point"> </th></tr></thead><tbody id="rows"></tbody></table></div><div class="foot"><small>Distance is the sum of straight-line segments between recorded positions.</small></div></section>
+</div></div>
+<p class="disclaimer"><strong>Privacy:</strong> This prototype processes local videos directly in your browser. It does not upload or retain them on a server. The plotting workspace is built in; Desmos opens separately. For phone videos, frame stepping uses the selected FPS as an estimate; use a fixed-frame-rate clip for precise frame-by-frame work. Use a stable camera, and place your reference length in the same plane as the motion.</p>
+</main>
+<script src="app.js"></script></body></html>
