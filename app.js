@@ -3,12 +3,43 @@
 const $=id=>document.getElementById(id),video=$('video'),stage=$('stage'),overlay=$('overlay'),chart=$('chart');
 const NS='http://www.w3.org/2000/svg', sampleURL='sample.webm';
 let W=720,H=400,isSample=true,ready=false,mode='track',origin={x:75,y:350},unit='m',scale=100,angle=0,timeZero=0,scalePoints=[],lastScalePx=100,points=[],history=[],objectURL=null,frameTime=null,seeking=false,seekSerial=0,cross=null,loadingSerial=0,displayedFile='';
-let currentFrameTime=null;
+let currentFrameTime=null,frameIndex=null,indexPending=false,frameSequence=0,timingMismatch=false,expectedFrameTime=null;
+const sampleTimes=Array.from({length:41},(_,i)=>i/30);
+const indexedTimes=()=>isSample?sampleTimes:frameIndex?.times||null;
+const hasFrameCallback='requestVideoFrameCallback' in video;
 const fmt=(v,n=3)=>Number.isFinite(v)?Number(v.toFixed(n)).toFixed(n):'—';
 const fps=()=>isSample?30:Math.min(240,Math.max(1,Number($('fps').value)||30));
 const step=()=>Number($('stride').value)/fps();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const safeTime=()=>{const t=video.currentTime||0;const displayed=currentFrameTime!==null&&Math.abs(currentFrameTime-t)<=Math.max(.12,2/fps())?currentFrameTime:t;return isSample?clamp(Math.round(displayed*30),0,40)/30:displayed};
+const safeTime=()=>{
+ const t=video.currentTime||0;
+ const displayed=currentFrameTime!==null&&Math.abs(currentFrameTime-t)<=Math.max(.12,2/fps())?currentFrameTime:null;
+ const times=indexedTimes();
+ if(!times)return displayed??t;
+ if(isSample)return sampleTimes[displayed!==null?MotionFrames.nearest(sampleTimes,displayed):MotionFrames.frameAt(sampleTimes,t)];
+ // Browser callback identifies the frame actually presented, not the seek cursor.
+ if(displayed!==null){
+  const i=MotionFrames.nearest(times,displayed);
+  if(Math.abs(times[i]-displayed)<=.0011)return times[i];
+  return displayed;
+ }
+ return times[MotionFrames.frameAt(times,t)];
+};
+const frameNumber=()=>{const times=indexedTimes();return times?MotionFrames.nearest(times,safeTime()):Math.round(safeTime()*fps())};
+function timingNote(){
+ if(indexPending)return 'Reading frame timestamps from this file…';
+ if(isSample)return 'Sample: 41 indexed frames · 30 fps.';
+ if(frameIndex){
+  const rate=frameIndex.fps?Number(frameIndex.fps.toFixed(2))+' fps'+(frameIndex.variable?' average (variable rate)':''):'single frame';
+  return frameIndex.times.length+' indexed frames · '+rate+'. '+(timingMismatch?'Browser frame confirmation failed; check the displayed frame before tracking.':hasFrameCallback?'Frame timestamps read from file.':'Browser cannot confirm displayed frame; timing is inferred from the file.');
+ }
+ return 'Frame timestamps unavailable. Set playback FPS if known; frame stepping is approximate.';
+}
+function refreshTiming(){
+ $('frameNote').textContent=ready||indexPending?timingNote():'Choose a sample or open a recording.';
+ $('fps').disabled=isSample||!!frameIndex||indexPending;
+ if(frameIndex?.fps)$('fps').value=Number(frameIndex.fps.toFixed(3));
+}
 const svgEl=(tag,attrs={},text='')=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(text)el.textContent=text;return el};
 function guideEvent(type,detail={}){if(typeof window!=='undefined'&&window.MotionGuide)window.MotionGuide.handle(type,detail)}
 function setStatus(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
@@ -33,39 +64,94 @@ function drawOverlay(){
  dot(origin.x,origin.y,sw*2.3,'#176e65');
  if(scale){const len=scale;let ax=origin.x+u.x*len,ay=origin.y+u.y*len;if(ax>=0&&ax<=W&&ay>=0&&ay<=H){line(ax-v.x*7,ay-v.y*7,ax+v.x*7,ay+v.y*7,'#fff','',sw*2);label(clamp(ax+5,10,W-55),clamp(ay-8,18,H-6),'1 '+unit)}}
  const t=safeTime();
- for(const p of points){if(p.t<=t+.012){const selected=Math.abs(t-p.t)<.014;dot(p.x,p.y,selected?W/96:W/150,selected?'#ef9c40':'#f0be5a','#253b42')}}
+ for(const p of points){if(p.t<=t+.0005){const selected=Math.abs(t-p.t)<.0005;dot(p.x,p.y,selected?W/96:W/150,selected?'#ef9c40':'#f0be5a','#253b42')}}
  for(const p of scalePoints)dot(p.x,p.y,W/125,'#2f8bd3');
  if(cross){let r=W/65;line(cross.x-r,cross.y,cross.x+r,cross.y,'#00e8ce','',sw*1.2);line(cross.x,cross.y-r,cross.x,cross.y+r,'#00e8ce','',sw*1.2)}
  if(typeof window!=='undefined'&&window.MotionGuide){for(const p of window.MotionGuide.markers()){overlay.append(svgEl('circle',{cx:p.x,cy:p.y,r:W/64,fill:'none',stroke:'#de8b34','stroke-width':sw*2,'stroke-dasharray':sw*2+' '+sw*2}));}}
 }
-function renderTime(){if(!ready)return;const t=safeTime();$('time').textContent=fmt(t-timeZero)+' s · '+(isSample?'Frame '+Math.round(t*30):'Approx. frame '+Math.round(t*fps()));$('scrub').value=video.currentTime;$('prev').disabled=seeking||video.currentTime<.001;$('next').disabled=seeking||video.currentTime>=video.duration-1/fps();drawOverlay()}
-function updateTransport(){stage.classList.toggle('loaded',ready);for(const b of document.querySelectorAll('[data-mode]'))b.disabled=!ready||seeking;$('preset').disabled=!ready||seeking;for(const id of ['first','prev','next','play','scrub','zero'])$(id).disabled=!ready||seeking;$('play').textContent=video.paused?'Play':'Pause';$('play').setAttribute('aria-label',video.paused?'Play video':'Pause video');renderTime()}
-async function seekTo(t) {
- if(!ready)return;video.pause();const token=++seekSerial;seeking=true;updateTransport();const target=clamp(t,0,Math.max(0,video.duration-.0001));currentFrameTime=null;
- if(Math.abs(video.currentTime-target)>.0001){
- await new Promise(resolve=>{let timeout;const done=()=>{video.removeEventListener('seeked',done);clearTimeout(timeout);resolve()};video.addEventListener('seeked',done,{once:true});timeout=setTimeout(done,1100);video.currentTime=target});
+function renderTime(){
+ if(!ready)return;
+ const t=safeTime(),times=indexedTimes(),n=frameNumber(),busy=seeking||indexPending;
+ if(seeking){$('time').textContent='Seeking…';$('prev').disabled=true;$('next').disabled=true;return}
+ $('time').textContent=fmt(t-timeZero,4)+' s · '+(times?'Frame '+n+' / '+(times.length-1):'Approx. frame '+n);
+ $('scrub').value=video.currentTime;
+ $('prev').disabled=busy||(times?n<=0:video.currentTime<.001);
+ $('next').disabled=busy||(times?n>=times.length-1:video.currentTime>=video.duration-.0001);
+ drawOverlay();
+}
+function updateTransport(){const disabled=!ready||seeking||indexPending;stage.classList.toggle('loaded',ready);for(const b of document.querySelectorAll('[data-mode]'))b.disabled=disabled;$('preset').disabled=disabled;for(const id of ['first','prev','next','play','scrub','zero'])$(id).disabled=disabled;$('play').textContent=video.paused?'Play':'Pause';$('play').setAttribute('aria-label',video.paused?'Play video':'Pause video');renderTime()}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function seekTo(t,requestedFrame=null) {
+ if(!ready||indexPending)return;
+ video.pause();const token=++seekSerial;seeking=true;updateTransport();
+ const times=indexedTimes();
+ const i=times?(requestedFrame===null?MotionFrames.frameAt(times,t):clamp(requestedFrame,0,times.length-1)):null;
+ // Seek INSIDE a frame's presentation interval rather than at its boundary.
+ const target=times?MotionFrames.target(times,i,video.duration):clamp(t,0,Math.max(0,video.duration-.0001));
+ const expected=times?times[i]:null;expectedFrameTime=expected;
+ const alreadyPresented=times&&currentFrameTime!==null&&Math.abs(currentFrameTime-expected)<=.0011;
+ const moved=!alreadyPresented&&Math.abs(video.currentTime-target)>.000001;
+ if(moved){
+  const before=frameSequence;currentFrameTime=null;
+  await new Promise(resolve=>{
+   let timeout;const done=()=>{video.removeEventListener('seeked',done);clearTimeout(timeout);resolve()};
+   video.addEventListener('seeked',done,{once:true});timeout=setTimeout(done,1800);video.currentTime=target;
+  });
+  // seeked can precede composition; leave tracking disabled until presentation
+  // or a bounded timeout, so clicks cannot record while the old frame is shown.
+  if(hasFrameCallback){
+   const confirmed=()=>frameSequence>before&&(!times||currentFrameTime!==null&&Math.abs(currentFrameTime-expected)<=.0011);
+   for(let n=0;n<35&&token===seekSerial&&!confirmed();n++)await sleep(20);
+  }
  }
  if(token!==seekSerial)return;
- await new Promise(r=>setTimeout(r,50));if(token!==seekSerial)return;seeking=false;updateTransport();
+ const actual=currentFrameTime;
+ const wrong=times&&hasFrameCallback&&(actual===null||Math.abs(actual-expected)>.0011);
+ timingMismatch=!!wrong;
+ refreshTiming();
+ seeking=false;updateTransport();
+ if(wrong)setStatus('The browser did not confirm the requested frame. Try stepping again before recording.',true);
 }
-function stepBy(dir){const t=safeTime(),inc=step();const dest=isSample?((Math.round(t*30)+dir*Number($('stride').value))+.1)/30:t+dir*inc;return seekTo(dest)}
+function stepBy(dir){
+ if(!ready||seeking||indexPending)return;
+ const times=indexedTimes(),stride=Number($('stride').value)||1;
+ if(times){const i=clamp(frameNumber()+dir*stride,0,times.length-1);return seekTo(times[i],i)}
+ // A fractional-frame margin avoids a boundary rounding error on CFR files
+ // without metadata. On variable-rate files, these steps are estimates.
+ const t=safeTime(),dest=t+dir*stride/fps()+.25/fps();
+ return seekTo(dest);
+}
 function setSampleCalibration(){origin={x:75,y:350};scale=100;lastScalePx=100;angle=0;unit='m';$('unit').value='m';$('length').value=1;renderAll();setMode('track');setStatus('Sample calibration applied (1 m = 100 pixels). Click the centre of the ball.');guideEvent('preset')}
 function resetSession(sample){points=[];history=[];timeZero=0;angle=0;scale=sample?100:0;lastScalePx=sample?100:0;origin={x:sample?75:0,y:sample?350:0};scalePoints=[];cross=null;mode='track';$('fps').value=30;$('fps').disabled=sample;$('unit').value='m';$('length').value=1;$('gx').value='t';$('gy').value='y';$('fit').value='0';$('stride').value='1';$('auto').checked=true;setMode('track')}
-function loadSource(url,name,sample){video.pause();guideEvent('loading',{sample});$('videoEmpty').classList.remove('hidden');$('videoEmpty').textContent='Loading video…';++seekSerial;seeking=false;ready=false;currentFrameTime=null;isSample=sample;resetSession(sample);displayedFile=name;$('source').textContent='Loading '+name+'…';$('frameNote').textContent=sample?'Sample: 30 fps, constant frame rate.':'Set the recording FPS if known. Frame stepping is approximate.';$('preset').classList.toggle('hidden',!sample);updateTransport();renderAll();setStatus('Loading video…');video.src=url;video.load()}
+function loadSource(url,name,sample,file=null){video.pause();guideEvent('loading',{sample});$('videoEmpty').classList.remove('hidden');$('videoEmpty').textContent='Loading video…';++seekSerial;const loadToken=++loadingSerial;seeking=false;ready=false;currentFrameTime=null;frameIndex=null;timingMismatch=false;expectedFrameTime=null;indexPending=!!file;isSample=sample;resetSession(sample);displayedFile=name;$('source').textContent='Loading '+name+'…';refreshTiming();$('preset').classList.toggle('hidden',!sample);updateTransport();renderAll();setStatus('Loading video…');video.src=url;video.load();
+ if(file)MotionFrames.read(file).then(index=>{
+  if(loadToken!==loadingSerial)return;
+  frameIndex=index;indexPending=false;
+  // Reject an index whose last timestamp disagrees with the browser duration.
+  validateIndex();refreshTiming();updateTransport();
+ });
+}
 function askReplace(){return !points.length||confirm('Open a different video? Current tracking data will be cleared. Export your data first if needed.')}
-function localFile(f){if(!f||!askReplace())return;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(f);loadSource(objectURL,f.name,false)}
+function localFile(f){if(!f||!askReplace())return;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(f);loadSource(objectURL,f.name,false,f)}
 function sample(){if(!askReplace())return;if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null}loadSource(sampleURL,'Simulated projectile',true)}
-video.addEventListener('loadedmetadata',()=>{W=video.videoWidth||720;H=video.videoHeight||400;stage.style.aspectRatio=W+'/'+H;if(!isSample)origin={x:0,y:H};ready=true;$('source').textContent=displayedFile;$('scrub').max=video.duration;updateTransport();renderAll();setMode('track');if(isSample)setStatus('Simulated projectile · calibrated. Click the centre of the ball to start tracking.');else setStatus('Video ready. Set origin and known scale, then track a point.');$('videoEmpty').classList.add('hidden');guideEvent('loaded',{sample:isSample});});
-video.addEventListener('error',()=>{ready=false;updateTransport();drawOverlay();setStatus('This video could not be decoded by this browser. Try an MP4 (H.264) or WebM video.',true);$('source').textContent='Video unavailable';$('videoEmpty').textContent='Video unavailable. Choose a different recording.';$('videoEmpty').classList.remove('hidden');guideEvent('error');});
-for(const name of ['timeupdate','play','pause','ended'])video.addEventListener(name,()=>{if(name==='timeupdate')renderTime();else updateTransport()});
-if('requestVideoFrameCallback' in video){const onFrame=(_,meta)=>{currentFrameTime=meta.mediaTime;renderTime();video.requestVideoFrameCallback(onFrame)};video.requestVideoFrameCallback(onFrame)}
+function validateIndex(){
+ if(frameIndex&&Number.isFinite(video.duration)&&ready){
+  const {times,fps}=frameIndex;
+  if(times.at(-1)>video.duration+.002||video.duration-times.at(-1)>Math.max(.2,4/(fps||1)))frameIndex=null;
+ }
+}
+video.addEventListener('loadedmetadata',()=>{W=video.videoWidth||720;H=video.videoHeight||400;stage.style.aspectRatio=W+'/'+H;if(!isSample)origin={x:0,y:H};ready=true;validateIndex();refreshTiming();$('source').textContent=displayedFile;$('scrub').max=video.duration;updateTransport();renderAll();setMode('track');if(isSample)setStatus('Simulated projectile · calibrated. Click the centre of the ball to start tracking.');else setStatus('Video ready. Set origin and known scale, then track a point.');$('videoEmpty').classList.add('hidden');guideEvent('loaded',{sample:isSample});});
+video.addEventListener('error',()=>{++loadingSerial;indexPending=false;frameIndex=null;ready=false;updateTransport();drawOverlay();setStatus('This video could not be decoded by this browser. Try an MP4 (H.264) or WebM video.',true);$('source').textContent='Video unavailable';$('videoEmpty').textContent='Video unavailable. Choose a different recording.';$('videoEmpty').classList.remove('hidden');guideEvent('error');});
+for(const name of ['timeupdate','play','pause','ended'])video.addEventListener(name,()=>{if(name==='timeupdate')renderTime();else{if(name==='play'){timingMismatch=false;expectedFrameTime=null;refreshTiming()}updateTransport()}});
+if(hasFrameCallback){const onFrame=(_,meta)=>{frameSequence++;currentFrameTime=meta.mediaTime;if(timingMismatch&&expectedFrameTime!==null&&Math.abs(currentFrameTime-expectedFrameTime)<=.0011){timingMismatch=false;refreshTiming()}renderTime();video.requestVideoFrameCallback(onFrame)};video.requestVideoFrameCallback(onFrame)}
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{localFile(e.target.files[0]);e.target.value=''};$('sample').onclick=sample;
 $('videoPanel').addEventListener('dragover',e=>{e.preventDefault();$('videoPanel').classList.add('drop')});$('videoPanel').addEventListener('dragleave',()=>$('videoPanel').classList.remove('drop'));$('videoPanel').addEventListener('drop',e=>{e.preventDefault();$('videoPanel').classList.remove('drop');localFile(e.dataTransfer.files[0])});
-$('first').onclick=()=>seekTo(0);$('prev').onclick=()=>stepBy(-1);$('next').onclick=()=>stepBy(1);$('play').onclick=()=>video.paused?video.play().catch(()=>setStatus('Unable to play video.',true)):video.pause();$('scrub').oninput=e=>seekTo(+e.target.value);$('zero').onclick=()=>{if(!ready)return;timeZero=safeTime();renderAll();setStatus('Current video frame is now time zero.');guideEvent('zero')};
+$('first').onclick=()=>seekTo(0,0);$('prev').onclick=()=>stepBy(-1);$('next').onclick=()=>stepBy(1);$('play').onclick=()=>video.paused?video.play().catch(()=>setStatus('Unable to play video.',true)):video.pause();$('scrub').oninput=e=>seekTo(+e.target.value);$('zero').onclick=()=>{if(!ready||seeking||indexPending||timingMismatch)return;timeZero=safeTime();renderAll();setStatus('Current video frame is now time zero.');guideEvent('zero')};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
 $('preset').onclick=setSampleCalibration;
 function applyPoint(p){
- if(!ready||seeking){setStatus('Wait for the video to finish loading or seeking.',true);return}
+ if(!ready||seeking||indexPending){setStatus('Wait for the video to finish loading or seeking.',true);return}
+ if(timingMismatch&&mode==='track'){setStatus('Frame timing was not confirmed. Step to another frame before tracking.',true);return}
  video.pause();cross=null;
  if(mode==='origin'){origin=p;renderAll();setMode('track');setStatus('Origin set. Continue tracking or calibrate the scale.');guideEvent('origin');return}
  if(mode==='axis'){const dx=p.x-origin.x,dy=p.y-origin.y;if(Math.hypot(dx,dy)<2){setStatus('Choose a point farther from the origin.',true);return}angle=Math.atan2(dy,dx);renderAll();setMode('track');setStatus('Axes rotated. All recorded points use the new coordinate system.');guideEvent('axis');return}
@@ -104,7 +190,7 @@ function download(name,contents,type){const url=URL.createObjectURL(new Blob([co
 $('export').onclick=()=>{const u=distUnit(),data=measurements();const csv=['time_s,x_'+u+',y_'+u+',total_distance_'+u,...data.map(p=>[p.t,p.x,p.y,p.d].map(x=>Number(x.toFixed(8))).join(','))].join('\n');download('Motion_Lab_Data.csv',csv,'text/csv');guideEvent('export')};
 $('copy').onclick=async()=>{const x=$('gx').value,y=$('gy').value,data=measurements().map(p=>[p[x],p[y]].map(v=>Number(v.toFixed(8))).join('\t')).join('\n');try{await navigator.clipboard.writeText(data);setStatus('Copied selected graph columns. Paste them into a Desmos table.')}catch{const ta=document.createElement('textarea');ta.value=data;document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();setStatus(ok?'Copied selected graph columns. Paste them into a Desmos table.':'Clipboard access blocked. Export the CSV instead.',!ok)}};
 function initializeWorkspace(){
-  isSample=false;ready=false;resetSession(false);
+  isSample=false;ready=false;frameIndex=null;indexPending=false;timingMismatch=false;resetSession(false);
   $('source').textContent='No video selected';$('frameNote').textContent='Choose a sample or open a recording.';
   $('preset').classList.add('hidden');updateTransport();renderAll();setStatus('Choose a video to begin.');
 }

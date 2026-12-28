@@ -1,5 +1,5 @@
 # Motion Lab — The Curiosity Lab
-Prototype 0.2 · 2026-12-27
+Prototype 0.3 · 2026-12-28
 
 An original, free browser-based motion-analysis instrument. No student video uploads, accounts, third-party scripts, or server-side video processing.
 
@@ -16,6 +16,7 @@ Open `index.html` for the introductory landing page, or serve the directory with
 - `index.html` / `landing.css`: landing page and independent responsive presentation
 - `analyzer.html` / `style.css`: motion analysis workspace and shared styles
 - `app.js`: local video import, coordinate transformations, manual tracking, table, SVG plot, least-squares models, export
+- `frame-timing.js`: dependency-free local MP4/MOV and WebM presentation timestamp indexing, constant/variable rate detection, and midpoint seeks
 - `guide.js` / `guide.css`: optional contextual tutorial, source routing and calibration hints
 - `assets/motion-hero.webp`: original AI-generated illustrative hero artwork; not a measured trajectory
 - `assets/sample-poster.webp`: sample-video frame preview
@@ -24,11 +25,15 @@ Open `index.html` for the introductory landing page, or serve the directory with
 - `tests/check.mjs`: DOM-stubbed numerical and state-logic tests
 - `tests/guide-check.mjs`: DOM-stubbed sample/local entry, guide progression and preference tests
 
-Run tests: `node tests/check.mjs && node tests/guide-check.mjs`
+- `tests/timing-check.mjs`: compares file frame indices to FFprobe for generated 24/60/120/240 fps, variable-rate, rotated, trimmed, and retimed recordings, plus the built-in sample. Optional local video filenames are accepted as arguments.
+- `tests/transport-check.mjs`: simulated browser seek and frame-presentation events; transport, endpoints, forward/backward stepping, timing errors and measurements.
+
+Run tests: `node tests/check.mjs && node tests/guide-check.mjs && node tests/transport-check.mjs && node tests/timing-check.mjs` (the last test requires FFmpeg and FFprobe).
 
 ## Known limitations
-- Automated mathematical and guided-state tests pass; actual video seeking, clipboard/download, touchscreen, responsive rendering and browser compatibility require real-browser verification.
-- Sample uses constant frame rate. For imported videos, frame controls estimate increments from entered FPS, using the displayed frame timestamp when the browser provides it. They are not yet a true decoder-based frame index and may repeat/skip frames with variable-rate footage.
+- The frame-timing reader is verified against FFprobe; real-browser testing is still required across operating systems, codecs and devices.
+- Indexed MP4/MOV and WebM recordings use presentation timestamps (including variable-rate footage) rather than nominal FPS. Frame stepping seeks inside the selected frame’s interval, verifies the browser’s presented timestamp where supported, and refuses to track a frame after a failed confirmation. The UI and CSV use source-video playback seconds. If a slow-motion clip was exported with retimed playback, convert these seconds to physical elapsed time separately.
+- Unsupported/fragmented containers, ambiguous multi-video tracks, unsupported edit lists, WebM video lacing, WebM files above 64 MiB, and other unindexable metadata fall back to clearly labeled approximate FPS stepping. Browser codec support varies, particularly HEVC. If the browser cannot decode a file, try H.264 MP4 or WebM. The app does not upload or transcode videos.
 - No embedded Desmos yet. Built-in linear/quadratic fits and TSV transfer are interim tools. Desmos licensing and integration remain open.
 - Google Drive picker, private-file authorization, QR phone pairing and teacher-shared investigation links are not implemented.
 - Video remains in the browser; data is not persisted after closing the tab. Export CSV before leaving. Only the tutorial on/off setting is retained in local storage.
@@ -37,6 +42,6 @@ Run tests: `node tests/check.mjs && node tests/guide-check.mjs`
 
 ## Next iteration
 1. Confirm Desmos API licensing; embed and synchronize graphing table.
-2. Test actual iPhone/Android recordings and Chromebook browser behaviour; verify precise frame indexing.
+2. Continue actual iPhone/Android and Chromebook browser compatibility testing; expand indexing support if needed.
 3. Add Drive import with least-privilege authorization, then an expiring phone pairing flow.
 4. Add saved investigation state, multiple tracks, sample library, and teacher sharing.

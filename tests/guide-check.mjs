@@ -25,7 +25,7 @@ function setup(search='',saved=null){
   const document={getElementById:get,querySelectorAll:q=>q==='[data-mode]'?modes:q==='.guide-target'?[...elements.values()].filter(e=>e.classList.contains('guide-target')):[],querySelector:q=>modes.find(e=>q.includes('"'+e.dataset.mode+'"')),createElementNS:(_,tag)=>new E(tag),createElement:tag=>new E(tag),body:new E('body')};
   const context=vm.createContext({console,setTimeout,clearTimeout,document,confirm:()=>true,Math,Number,URL,Blob,URLSearchParams,location:{search},localStorage:{getItem:()=>saved,setItem:(_,v)=>{saved=v}},navigator:{},window:{}});
   const run=s=>vm.runInContext(s,context);
-  run(app);run(guide);
+  run(fs.readFileSync(new URL('../frame-timing.js',import.meta.url),'utf8'));run(app);run(guide);
   return {run,get,state:()=>run('window.MotionGuide.getState()'),loaded:()=>get('video').fire('loadedmetadata'),saved:()=>saved};
 }
 const g=setup('?source=sample');

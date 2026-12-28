@@ -18,6 +18,7 @@ const modes=['origin','axis','scale','track'].map(v=>{const e=new E('button');e.
 Object.assign(get('video'),{currentTime:0,duration:41/30,paused:true});
 for(const [id,v] of Object.entries({gx:'t',gy:'y',fit:'0',length:'1',unit:'m',fps:'30',stride:'1'}))get(id).value=v;
 const context=vm.createContext({console,setTimeout,clearTimeout,document:{getElementById:get,querySelectorAll:()=>modes,createElementNS:(_,tag)=>new E(tag),createElement:tag=>new E(tag),body:new E('body')},confirm:()=>true,Math,Number,URL,Blob,navigator:{}});
+vm.runInContext(fs.readFileSync(new URL('../frame-timing.js',import.meta.url),'utf8'),context);
 vm.runInContext(source,context);
 const run=s=>vm.runInContext(s,context);
 assert.equal(run('origin.x'),75);
