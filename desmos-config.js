@@ -1,4 +1,3 @@
-// Default off. Only enable after Desmos Studio has approved public deployment
-// AND programmatic table updates for this application/domain.
-// The browser-facing key is not a server secret. Never insert account credentials.
-window.MotionDesmosConfig = Object.freeze({ enabled: false, apiKey: '' });
+// Browser-facing Desmos integration key for the educational prototype.
+// Keep secret account credentials out of this public repository.
+window.MotionDesmosConfig = Object.freeze({ enabled: true, apiKey: "6fa01f230803452db7aabda43ff144a1" });

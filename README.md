@@ -1,7 +1,7 @@
 # Motion Lab — The Curiosity Lab
-Prototype 0.4 · 2026-12-28 (embedded Desmos disabled pending approval)
+Prototype 0.4.1 · 2026-12-28 (embedded Desmos enabled for prototype evaluation)
 
-An original, free browser-based motion-analysis instrument. No student video uploads, accounts, or server-side video processing. The optional Desmos calculator is disabled by default and does not load any third-party script unless explicitly enabled and opened.
+An original, free browser-based motion-analysis instrument. No student video uploads, accounts, or server-side video processing. The optional Desmos calculator is enabled for prototype evaluation and does not load any third-party script unless opened.
 
 ## Start
 Open `index.html` for the introductory landing page, or serve the directory with a static web server. The landing page links to `analyzer.html`, with optional `?source=sample` or `?source=local` routes.
@@ -17,7 +17,7 @@ Open `index.html` for the introductory landing page, or serve the directory with
 - `analyzer.html` / `style.css`: motion analysis workspace and shared styles
 - `app.js`: local video import, coordinate transformations, manual tracking, table, SVG plot, least-squares models, export
 - `frame-timing.js`: dependency-free local MP4/MOV and WebM presentation timestamp indexing, constant/variable rate detection, and midpoint seeks
-- `desmos.js` / `desmos-config.js`: optional, lazy-loaded Desmos API adapter, disabled by default; synchronizes selected numerical measurements to one table while preserving separate student expressions.
+- `desmos.js` / `desmos-config.js`: optional, lazy-loaded Desmos API adapter; synchronizes selected numerical measurements to one table while preserving separate student expressions.
 - `guide.js` / `guide.css`: optional contextual tutorial, source routing and calibration hints
 - `assets/motion-hero.webp`: original AI-generated illustrative hero artwork; not a measured trajectory
 - `assets/sample-poster.webp`: sample-video frame preview
@@ -37,19 +37,19 @@ Run tests: `node tests/check.mjs && node tests/guide-check.mjs && node tests/tra
 - The frame-timing reader is verified against FFprobe. Live Chrome checks covered an actual 1080p, 30 fps MOV, forward/backward steps at 120 and 240 fps, variable-rate MP4 and WebM, and the original sample regression. Further real-device testing remains necessary (iOS, Android, Chromebook, Safari and different codecs).
 - Indexed MP4/MOV and WebM recordings use presentation timestamps (including variable-rate footage) rather than nominal FPS. Frame stepping seeks inside the selected frame’s interval, verifies the browser’s presented timestamp where supported, and refuses to track a frame after a failed confirmation. The UI and CSV use source-video playback seconds. If a slow-motion clip was exported with retimed playback, convert these seconds to physical elapsed time separately.
 - Unsupported/fragmented containers, ambiguous multi-video tracks, unsupported edit lists, WebM video lacing, WebM files above 64 MiB, and other unindexable metadata fall back to clearly labeled approximate FPS stepping. Browser codec support varies, particularly HEVC. If the browser cannot decode a file, try H.264 MP4 or WebM. The app does not upload or transcode videos.
-- The embedded Desmos integration has been implemented against the documented API and tested with a mock, but has not been activated or verified against a live licensed Desmos calculator. Built-in linear/quadratic fits and TSV transfer remain available. No demo, trial or unapproved production key is included.
+- The embedded Desmos integration has been implemented against the documented API, tested with a mock, and enabled for prototype evaluation using the supplied browser-facing project key. Verify live calculator behavior and confirm license scope before broader public production use. Built-in linear/quadratic fits and TSV transfer remain available.
 - Google Drive picker, private-file authorization, QR phone pairing and teacher-shared investigation links are not implemented.
 - Video remains in the browser; data is not persisted after closing the tab. Export CSV before leaving. Only the tutorial on/off setting is retained in local storage.
 - Single tracked object; total distance approximates the path between observations. Perspective and lens distortion are not corrected. Calibrate in the plane of motion.
 - Unit selector controls the unit of the entered known length; changing it reinterprets that measurement, rather than automatically converting values.
 
 ## Next iteration
-1. Confirm Desmos API licensing/permission, including programmatic table synchronization and the actual production domain; activate and test the embedded calculator only after approval.
+1. Confirm Desmos API licensing/permission for broader public production use, including programmatic table synchronization and the actual production domain; continue live integration testing.
 2. Continue actual iPhone/Android and Chromebook browser compatibility testing; expand indexing support if needed.
 3. Add Drive import with least-privilege authorization, then an expiring phone pairing flow.
 4. Add saved investigation state, multiple tracks, sample library, and teacher sharing.
 
-## Desmos integration (disabled until approved)
+## Desmos integration (prototype evaluation)
 
 The public free Desmos graphing calculator can be opened separately and accepts pasted tab-separated numerical data. For a live, same-window integration, the [Desmos API v1.11 documentation](https://www.desmos.com/api/v1.11/docs/index.html?lang=en-us) supports GraphingCalculator, table setExpression, updateSettings, and setMathBounds.
 
