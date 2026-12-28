@@ -31,7 +31,7 @@ Open `index.html` for the introductory landing page, or serve the directory with
 Run tests: `node tests/check.mjs && node tests/guide-check.mjs && node tests/transport-check.mjs && node tests/timing-check.mjs` (the last test requires FFmpeg and FFprobe).
 
 ## Known limitations
-- The frame-timing reader is verified against FFprobe; real-browser testing is still required across operating systems, codecs and devices.
+- The frame-timing reader is verified against FFprobe. Live Chrome checks covered an actual 1080p, 30 fps MOV, forward/backward steps at 120 and 240 fps, variable-rate MP4 and WebM, and the original sample regression. Further real-device testing remains necessary (iOS, Android, Chromebook, Safari and different codecs).
 - Indexed MP4/MOV and WebM recordings use presentation timestamps (including variable-rate footage) rather than nominal FPS. Frame stepping seeks inside the selected frame’s interval, verifies the browser’s presented timestamp where supported, and refuses to track a frame after a failed confirmation. The UI and CSV use source-video playback seconds. If a slow-motion clip was exported with retimed playback, convert these seconds to physical elapsed time separately.
 - Unsupported/fragmented containers, ambiguous multi-video tracks, unsupported edit lists, WebM video lacing, WebM files above 64 MiB, and other unindexable metadata fall back to clearly labeled approximate FPS stepping. Browser codec support varies, particularly HEVC. If the browser cannot decode a file, try H.264 MP4 or WebM. The app does not upload or transcode videos.
 - No embedded Desmos yet. Built-in linear/quadratic fits and TSV transfer are interim tools. Desmos licensing and integration remain open.

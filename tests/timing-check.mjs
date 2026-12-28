@@ -35,7 +35,12 @@ try {
  const w=path.join(dir,'cfr-60.webm');
  ff(['-f','lavfi','-i','testsrc2=size=320x180:rate=60:duration=0.8','-c:v','libvpx-vp9','-deadline','realtime',w]);cases.push({f:w,variable:false});
  const mov=path.join(dir,'rotated-60.mov');
- ff(['-i',path.join(dir,'cfr-60.mp4'),'-c','copy','-metadata:s:v:0','rotate=90',mov]);cases.push({f:mov,variable:false});
+ ff(['-display_rotation:v:0','90','-i',path.join(dir,'cfr-60.mp4'),'-c','copy',mov]);
+ const rotation=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream_side_data=rotation','-of','json',mov],{encoding:'utf8'}));
+ assert.ok(rotation.streams[0].side_data_list.some(x=>Math.abs(x.rotation)===90));
+ cases.push({f:mov,variable:false});
+ const portrait=path.join(dir,'portrait-30.mp4');
+ ff(['-f','lavfi','-i','testsrc2=size=180x320:rate=30:duration=0.8','-c:v','libx264','-pix_fmt','yuv420p',portrait]);cases.push({f:portrait,variable:false});
  const slow=path.join(dir,'slow-motion-30.mp4');
  ff(['-i',path.join(dir,'cfr-120.mp4'),'-vf','setpts=4*PTS','-r','30','-c:v','libx264','-pix_fmt','yuv420p',slow]);cases.push({f:slow,variable:false});
  // Test trimmed MP4 presentation timeline with an edit list.

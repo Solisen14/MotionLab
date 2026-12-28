@@ -57,6 +57,7 @@ assert.equal(result[0].y,1);assert.equal(result[1].t,1/120);assert.equal(result[
 run('applyPoint({x:106,y:244})');assert.equal(run('points.length'),2);
 video.fail=true;await run('seekTo(times[2],2)');assert.equal(run('timingMismatch'),true);
 run('applyPoint({x:110,y:240})');assert.equal(run('points.length'),2);
+video.callback(0,{mediaTime:times[2]});assert.equal(run('timingMismatch'),false);assert.match(get('status').textContent,/Click the centre/);
 video.fail=false;await run('seekTo(times[3],3)');assert.equal(run('timingMismatch'),false);
 run('applyPoint({x:115,y:235})');assert.equal(run('points.length'),3);
 // VFR tests target actual presentation timestamps, not nominal FPS.
