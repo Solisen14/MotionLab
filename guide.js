@@ -56,7 +56,7 @@
         hint:sample?'Aim for nine observations, including the rising and falling parts of the motion. The points will appear in the graph as you work.':'Try to capture enough distinct times to reveal the motion. For example, start with at least five observations.'};
       case 6:return {
         text:'Compare the shape of the data before you choose a model. Use the horizontal and vertical selectors to explore different relationships, then try a linear or quadratic regression if appropriate.',
-        hint:'What do the parameters mean physically? Does the model match the data? The interim graphing workspace allows CSV export and copying into Desmos; embedded Desmos is planned.'};
+        hint:window.MotionDesmos?.available()?'What do the parameters mean physically? Does the model match the data? Switch to Desmos to fit other models or explore derivatives.':'What do the parameters mean physically? Does the model match the data? Copy graph data and paste into a blank expression in Desmos to explore additional regressions and derivatives.'};
       case 7:return {
         text:'Select Export CSV if you want to save your measurements. You can also copy the chosen graph columns to a Desmos table.',
         hint:'No investigation is automatically saved when you leave this page. The original video is not included in the CSV.'};
